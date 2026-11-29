@@ -10,6 +10,7 @@ namespace Unknown.Multiplayer
         internal static readonly Color TitleShade = new Color(.12f,.12f,.12f,.24f);
         public Texture2D titleBackground;
         public Texture2D menuBackground;
+        public AudioClip titleMusic;
         [Header("Button artwork")]
         public Sprite singleButtonNormal,singleButtonPressed;
     }

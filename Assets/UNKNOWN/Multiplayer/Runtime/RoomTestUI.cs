@@ -28,6 +28,7 @@ namespace Unknown.Multiplayer
         VisualElement content, errorBox, menuViewport, menuShell;
         Image titleBackdrop;
         Image menuBackdrop;
+        AudioSource titleMusic;
         VisualElement backdropShade;
         readonly Dictionary<Page, VisualElement> pages = new Dictionary<Page, VisualElement>();
         readonly List<Button> actions = new List<Button>();
@@ -60,6 +61,7 @@ namespace Unknown.Multiplayer
             document.panelSettings = panelSettings;
             document.sortingOrder = 1000;
             Build(document.rootVisualElement);
+            InitializeTitleMusic();
             room.Changed += Render;
             Render();
         }
@@ -324,7 +326,7 @@ namespace Unknown.Multiplayer
                 ? DisplayStyle.Flex : DisplayStyle.None;
             error.text = room.Error;
             errorBox.style.display = string.IsNullOrEmpty(room.Error) ? DisplayStyle.None : DisplayStyle.Flex;
-            document.rootVisualElement.style.display = battleUI != null || chapterUI != null ? DisplayStyle.None : DisplayStyle.Flex;
+            SetRoomMenuVisible(battleUI == null && chapterUI == null);
             if (session == null) return;
             code.text = session.Code;
             players.text = $"접속 인원   {session.PlayerCount} / 2";
@@ -345,6 +347,41 @@ namespace Unknown.Multiplayer
             busyTime += Time.unscaledDeltaTime;
             busyMark.style.opacity = 0.4f + 0.6f * (0.5f + 0.5f * Mathf.Sin(busyTime * 3f));
         }
+        void InitializeTitleMusic()
+        {
+            var visuals = Resources.Load<RoomVisualSettings>("RoomVisualSettings");
+            if (visuals == null || visuals.titleMusic == null) return;
+
+            // The source shares the menu's lifetime.
+            titleMusic = document.gameObject.AddComponent<AudioSource>();
+            titleMusic.playOnAwake = false;
+            titleMusic.loop = true;
+            titleMusic.spatialBlend = 0;
+            titleMusic.clip = visuals.titleMusic;
+            Unknown.Battle.GamePreferences.Instance.Register(titleMusic, Unknown.Battle.AudioChannel.BGM);
+        }
+
+        void SetRoomMenuVisible(bool visible)
+        {
+            document.rootVisualElement.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (titleMusic == null) return;
+            if (visible && isActiveAndEnabled)
+            {
+                if (!titleMusic.isPlaying) titleMusic.Play();
+            }
+            else if (titleMusic.isPlaying) titleMusic.Stop();
+        }
+
+        void OnEnable()
+        {
+            if (document != null) SetRoomMenuVisible(battleUI == null && chapterUI == null);
+        }
+
+        void OnDisable()
+        {
+            if (titleMusic != null) titleMusic.Stop();
+        }
+
         void OnBattleSnapshot(Unknown.Battle.BattleSnapshot snapshot) { if (battleUI == null) LaunchBattle(true); }
         void LaunchBattle(bool online)
         {
@@ -352,7 +389,7 @@ namespace Unknown.Multiplayer
             var go = new GameObject(online ? "UNKNOWN Online Battle" : "UNKNOWN Local Battle");
             battleUI = go.AddComponent<Unknown.Battle.BattleUIController>();
             battleUI.ConfigureOnline(online ? networkBattle : null, () => { battleUI = null;ShowPage(Page.Home,true); Render(); });
-            document.rootVisualElement.style.display = DisplayStyle.None;
+            SetRoomMenuVisible(false);
         }
         void ShowTutorialChoices()
         {
@@ -372,7 +409,7 @@ namespace Unknown.Multiplayer
         void LaunchChapter()
         {
             if(battleUI!=null || chapterUI!=null || room.Session!=null)return;
-            document.rootVisualElement.style.display=DisplayStyle.None;
+            SetRoomMenuVisible(false);
             chapterUI=Unknown.Battle.SingleChapterUI.Open(()=>{chapterUI=null;ShowPage(Page.Home,true);Render();});
         }
         void LaunchAI()
@@ -380,7 +417,7 @@ namespace Unknown.Multiplayer
             if(battleUI!=null || room.Session!=null)return;
             battleOnline=false;var go=new GameObject("UNKNOWN Offline AI");battleUI=go.AddComponent<Unknown.Battle.BattleUIController>();
             battleUI.ConfigureAI(selectedAi,()=>{battleUI=null;ShowPage(Page.Home,true);Render();},()=>{battleUI=null;ShowAiSelection();Render();});
-            document.rootVisualElement.style.display=DisplayStyle.None;
+            SetRoomMenuVisible(false);
         }
         void LaunchTutorial(int step)
         {
@@ -388,7 +425,7 @@ namespace Unknown.Multiplayer
             battleOnline=false;
             var go=new GameObject("UNKNOWN Offline Tutorial");battleUI=go.AddComponent<Unknown.Battle.BattleUIController>();
             battleUI.ConfigureTutorial(step,()=>{battleUI=null;ShowPage(Page.Home,true);Render();});
-            document.rootVisualElement.style.display=DisplayStyle.None;
+            SetRoomMenuVisible(false);
         }
 #if UNITY_EDITOR
         public void RunAiChecksFromTitle(){Invoke(nameof(BeginAiChecksFromTitle),.25f);}
