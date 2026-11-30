@@ -21,7 +21,7 @@ namespace Unknown.Battle
         void ConsumeDiscount(int owner) {State.Players[owner].NextDiscount=0;State.Players[owner].DiscountTurn=0;}
         void TacticalEndTurn(int owner) {
             foreach(var c in State.Players.SelectMany(p=>p.Slots).Where(c=>c!=null)) {
-                if(c.TemporaryAttack!=0){int n=c.TemporaryAttack;c.ImportCore(c.RawAttack-n,c.RawHP);c.AbilityAttack-=n;c.TemporaryAttack=0;Emit(new BattleEvent(BattleEventKind.AttackChanged,c.Owner,target:c.InstanceID,amount:-n));}
+                if(c.TemporaryAttack!=0){int n=c.TemporaryAttack;c.ImportCore(c.RawAttack-n,c.RawHP);c.AbilityAttack-=n;c.TemporaryAttack=0;Emit(new BattleEvent(BattleEventKind.AttackChanged,c.Owner,target:c.InstanceID,amount:-n,secondary:1));}
                 if(c.Owner==owner)TickWeakness(c);
             }
             var ending=State.Players[owner];if(ending.DiscountTurn>0){ending.NextDiscount=0;ending.DiscountTurn=0;}

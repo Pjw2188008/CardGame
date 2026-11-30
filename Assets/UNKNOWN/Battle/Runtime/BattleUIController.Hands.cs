@@ -146,6 +146,11 @@ namespace Unknown.Battle
             RectTransform cover=null;
             if(own) { cover=Box(rect,"Drawing card back",Vector2.zero,Vector2.one,new Color(0.13f,0.17f,0.25f));ApplyCardBack(cover); }
             var group=rect.GetComponent<CanvasGroup>(); if(group==null)group=rect.gameObject.AddComponent<CanvasGroup>(); group.blocksRaycasts=false;
+            if(entry.Kind==BattleEventKind.Draw)
+            {
+                while(IsPaused)yield return null;
+                animations.PlayCardDrawSound();
+            }
             yield return HandStep(drawMoveDuration,t=> { rect.anchoredPosition=Vector2.Lerp(origin,destination,t)+Vector2.up*Mathf.Sin(t*Mathf.PI)*35; rect.localScale=Vector3.one*Mathf.Lerp(0.55f,1,t); });
             if(own)yield return HandStep(drawFlipDuration,t=> { rect.localScale=new Vector3(Mathf.Abs(1-2*t),1,1); if(t>=0.5f && cover!=null)cover.gameObject.SetActive(false); });
             if(cover!=null)Destroy(cover.gameObject);

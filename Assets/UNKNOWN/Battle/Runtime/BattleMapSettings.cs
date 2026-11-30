@@ -15,6 +15,22 @@ namespace Unknown.Battle
         public Texture2D startNodeBack,bossNodeBack,augmentNodeBack,healNodeBack,shopNodeBack,eventNodeBack;
         [Header("Effect icons (Assets/ICON)")]
         public Texture2D jokerEffectIcon,diamondEffectIcon,spadeEffectIcon,heartEffectIcon,clubEffectIcon;
+        [Header("Map music (Assets/Sound)")]
+        public AudioClip clubMusic,diamondMusic,heartMusic,spadeMusic,jokerMusic;
+
+        public AudioClip MusicFor(BattleMap map)
+        {
+            switch(map)
+            {
+                case BattleMap.Club: return clubMusic;
+                case BattleMap.Diamond: return diamondMusic;
+                case BattleMap.Heart: return heartMusic;
+                case BattleMap.Spade: return spadeMusic;
+                case BattleMap.JokerGame: return jokerMusic;
+                default: return null;
+            }
+        }
+
         public Texture2D EffectIconFor(BattleMap map)
         {
             switch(map){

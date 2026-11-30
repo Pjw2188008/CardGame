@@ -85,7 +85,7 @@ namespace Unknown.Battle
         }
         public void Turn(int owner) {
                 foreach(var weak in Progress.weakening.Where(w=>w.expires<=g.State.TurnNumber).ToArray()) {
-                    var c=g.SingleFind(weak.id);if(c!=null && g.State.Players[c.Owner].Board.Contains(c)){c.Attack+=weak.amount;c.AbilityAttack+=weak.amount;g.SingleEmit(new BattleEvent(BattleEventKind.AttackChanged,c.Owner,target:c.InstanceID,amount:weak.amount));}Progress.weakening.Remove(weak);
+                    var c=g.SingleFind(weak.id);if(c!=null && g.State.Players[c.Owner].Board.Contains(c)){c.Attack+=weak.amount;c.AbilityAttack+=weak.amount;g.SingleEmit(new BattleEvent(BattleEventKind.AttackChanged,c.Owner,target:c.InstanceID,amount:weak.amount,secondary:1));}Progress.weakening.Remove(weak);
                 }
 
             if(owner==0) {

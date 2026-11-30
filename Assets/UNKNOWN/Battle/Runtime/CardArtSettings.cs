@@ -12,6 +12,8 @@ namespace Unknown.Battle
         public Texture2D attackVfxSheet,healingVfxSheet,weakenVfxSheet,buffVfxSheet,protectionVfxSheet;
         public Texture2D unknownVfxSheet,jokerRedVfxSheet,jokerPurpleVfxSheet,protectionBorder,protectionBreakVfxSheet;
         public Texture2D weakeningBorder,weakeningReleaseVfxSheet;
+        [Header("Combat sound effects")]
+        public AudioClip attackImpactSound,cardDrawSound,healSound,buffSound,debuffSound;
         Dictionary<string,Texture2D> lookup;
         static CardArtSettings cached;
         void OnEnable(){lookup=null;}

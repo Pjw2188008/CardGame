@@ -10,6 +10,7 @@ namespace Unknown.Battle
         RectTransform mapDecor,mapInfoPanel,mapDetailsHover;
         RawImage mapEffectIcon;Text mapEffectFallback;
         RawImage mapBackground;
+        AudioSource mapMusic;
         AspectRatioFitter mapBackgroundAspect;
         BattleMapSettings mapBackgroundSettings;
         Text mapHeader,mapStatus,normalMapName,mapSymbols;
@@ -90,6 +91,7 @@ namespace Unknown.Battle
             }
             var texture=mapBackgroundSettings==null ? null : mapBackgroundSettings.BackgroundFor(info.map);
             RefreshDeckArtwork(info.map);
+            RefreshMapMusic(info.map);
             if(mapBackground.texture!=texture) {
                 mapBackground.texture=texture;
                 if(texture!=null)mapBackgroundAspect.aspectRatio=(float)texture.width/texture.height;
@@ -114,6 +116,36 @@ namespace Unknown.Battle
                 if(icon!=null)icon.gameObject.SetActive(joker);
             }
         }
+        void RefreshMapMusic(BattleMap map)
+        {
+            var clip=mapBackgroundSettings?.MusicFor(map);
+            if(mapMusic==null)
+            {
+                if(clip==null)return;
+                mapMusic=gameObject.AddComponent<AudioSource>();
+                mapMusic.playOnAwake=false;
+                mapMusic.loop=true;
+                mapMusic.spatialBlend=0;
+                GamePreferences.Instance.Register(mapMusic,AudioChannel.BGM);
+            }
+
+            // Turns and multiplayer snapshots refresh the map UI without restarting the track.
+            if(mapMusic.clip==clip)return;
+            mapMusic.Stop();
+            mapMusic.clip=clip;
+            if(clip!=null && isActiveAndEnabled)mapMusic.Play();
+        }
+
+        void OnEnable()
+        {
+            if(mapMusic!=null && mapMusic.clip!=null)mapMusic.Play();
+        }
+
+        void OnDisable()
+        {
+            if(mapMusic!=null)mapMusic.Stop();
+        }
+
         void RefreshEffectIcon(MapDefinition info)
         {
             // The tooltip uses live rules; this replaces the persistent description panel.
@@ -149,6 +181,18 @@ namespace Unknown.Battle
                 ButtonTextLayout.VerifyVisible(gameObject,verify,"battle "+map+" / "+recipient);
                 verify(endTurn is SingleButtonSkin,"Shared online/AI/tutorial combat button artwork: "+map+" / "+recipient);
                 verify(mapInfoPanel.gameObject.activeInHierarchy && !mapStatus.gameObject.activeSelf && !normalMapName.gameObject.activeSelf,"Effects replaced by hover icon: "+map+" / "+recipient);
+                string track=null;
+                switch(map){
+                    case BattleMap.JokerGame: track="UNKNOWN_Jokers_Paradox.wav";break;
+                    case BattleMap.Club: track="Clover_Bgm.mp3";break;
+                    case BattleMap.Diamond: track="Diamond_Bgm.mp3";break;
+                    case BattleMap.Heart: track="Heart_Rose_Nocturne_v3_24bit.wav";break;
+                    case BattleMap.Spade: track="Spade_Quiet_Gambit_v4_24bit.wav";break;
+                }
+                var expectedMusic=track==null ? null : UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sound/"+track);
+                verify(track==null ? mapMusic==null || mapMusic.clip==null : expectedMusic!=null && mapMusic!=null
+                    && mapMusic.clip==expectedMusic && mapMusic.loop && mapMusic.spatialBlend==0
+                    && Mathf.Approximately(mapMusic.volume,GamePreferences.Instance.Current.bgm),"Map music matches its imported track and BGM volume: "+map+" / "+recipient);
                 verify(mapEffectIcon.texture==mapBackgroundSettings.EffectIconFor(map) && (map==BattleMap.Normal || mapEffectIcon.texture!=null),"Correct imported effect icon: "+map+" / "+recipient);
                 mapInfoPanel.GetComponent<CardHover>().OnPointerEnter(DragData(mapInfoPanel));
                 verify(tooltip.gameObject.activeSelf && detail.text.Contains(MapInfo(map).Effects),"Icon hover shows actual map effects: "+map+" / "+recipient);
@@ -178,6 +222,12 @@ namespace Unknown.Battle
             Refresh();
             verify(CombatBorder(cardViews[enemy.InstanceID]).color.r==gold.r && CombatBorder(cardViews[enemy.InstanceID]).color.g==gold.g
                 && !CombatBorder(cardViews[attacker.InstanceID]).gameObject.activeSelf,"Effect targets use gold while attack readiness is suppressed");
+            // The existing runner disables scene roots, including the camera and its listener.
+            var testListener=FindFirstObjectByType<AudioListener>()==null ? gameObject.AddComponent<AudioListener>() : null;
+            yield return VerifyAttackAudioWithMapMusic(verify);
+            yield return VerifyDrawAudioWithMapMusic(verify);
+            yield return VerifyStatusAudioWithMapMusic(verify);
+            if(testListener!=null){testListener.enabled=false;Destroy(testListener);}
             // Enter single combat through its real lifecycle rather than repurposing the multiplayer HUD.
             gameObject.SetActive(false);var soloObject=new GameObject("Existing single battle info checks");
             var solo=soloObject.AddComponent<BattleUIController>();solo.ConfigureSingle(campaign,()=>{});
@@ -192,6 +242,87 @@ namespace Unknown.Battle
             verify(solo.detail.rectTransform.rect.height>=solo.detail.preferredHeight,"Single restriction tooltip fits full text");
             ScreenCapture.CaptureScreenshot(System.IO.Path.GetFullPath(folder+"/single-restrictions.png"));yield return new WaitForEndOfFrame();yield return null;
             Destroy(soloObject);gameObject.SetActive(true);
+        }
+        IEnumerator VerifyAttackAudioWithMapMusic(System.Action<bool,string> verify)
+        {
+            var clip=UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sound/UNKNOWN_Hit_Impact.wav");
+            var impact=System.Array.Find(GetComponents<AudioSource>(),source=>source.clip==clip);
+            verify(impact!=null && impact.clip!=null && impact.clip.preloadAudioData && impact.clip.loadState==AudioDataLoadState.Loaded,
+                "Attack sound data is loaded before combat");
+            verify(Mathf.Approximately(impact.volume,GamePreferences.Instance.Current.sfx),"Attack sound follows the separate SFX volume");
+            foreach(int targetSlot in new[]{0,-1})
+            {
+                CheckFixture();
+                engine=new BattleEngine(17,new BattleConfig{Map=BattleMap.Heart,StartingHand=0,CardVersion=CardDatabase.DefaultVersion});
+                engine.State.ActivePlayer=0;
+                var attacker=CheckUnit("Heart_K",0);
+                if(targetSlot>=0)CheckUnit("Heart_K",1,targetSlot);
+                engine.DrainEvents();
+                Refresh();
+                verify(engine.Attack(0,attacker.InstanceID,targetSlot),"Engine accepts attack for audio check: "+targetSlot);
+                var playback=StartCoroutine(animations.Play(engine.DrainEvents()));
+                bool advanced=false,bgmPlaying=false;
+                float deadline=Time.realtimeSinceStartup+2f;
+                while(Time.realtimeSinceStartup<deadline && !advanced)
+                {
+                    advanced=impact.isPlaying && impact.timeSamples>0;
+                    bgmPlaying=mapMusic!=null && mapMusic.isPlaying;
+                    if(!advanced)yield return null;
+                }
+                verify(advanced && bgmPlaying,"Attack audio plays concurrently with map BGM: "+targetSlot);
+                yield return playback;
+                animations.ClearAction();
+            }
+        }
+        IEnumerator VerifyDrawAudioWithMapMusic(System.Action<bool,string> verify)
+        {
+            CheckFixture();
+            engine=new BattleEngine(17,new BattleConfig{Map=BattleMap.Heart,StartingHand=0,CardVersion=CardDatabase.DefaultVersion});
+            engine.State.ActivePlayer=0;
+            engine.DrainEvents();
+            engine.Draw(0,1);
+            var entries=engine.DrainEvents();
+            PrepareHandPlayback(entries);
+            Refresh();
+
+            var clip=UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sound/UNKNOWN_Card_Draw.wav");
+            var draw=System.Array.Find(GetComponents<AudioSource>(),source=>source.clip==clip);
+            verify(draw!=null && draw.clip!=null && draw.clip.loadState==AudioDataLoadState.Loaded
+                && Mathf.Approximately(draw.volume,GamePreferences.Instance.Current.sfx),"Draw sound is preloaded and follows SFX volume");
+            var playback=StartCoroutine(animations.Play(entries));
+            bool playing=false;
+            float deadline=Time.realtimeSinceStartup+2f;
+            while(!playing && Time.realtimeSinceStartup<deadline)
+            {
+                playing=draw.isPlaying && draw.timeSamples>0 && mapMusic!=null && mapMusic.isPlaying;
+                if(!playing)yield return null;
+            }
+            verify(playing,"An actual card draw plays its sound alongside map BGM");
+            yield return playback;
+            animations.ClearAction();
+        }
+        IEnumerator VerifyStatusAudioWithMapMusic(System.Action<bool,string> verify)
+        {
+            var cases=new[]{
+                (new BattleEvent(BattleEventKind.Heal,0,amount:2),"Heal"),
+                (new BattleEvent(BattleEventKind.AttackChanged,0,amount:2),"Buff"),
+                (new BattleEvent(BattleEventKind.MaxHPChanged,0,amount:-1),"Debuff"),
+                (new BattleEvent(BattleEventKind.ProtectionGained,0,amount:2,secondary:2),"Buff")
+            };
+            foreach(var (entry,sound) in cases)
+            {
+                animations.ResetAll();
+                var clip=UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sound/UNKNOWN_"+sound+".wav");
+                var source=System.Array.Find(GetComponents<AudioSource>(),audio=>audio.clip==clip);
+                verify(source!=null && source.clip!=null && source.clip.loadState==AudioDataLoadState.Loaded
+                    && Mathf.Approximately(source.volume,GamePreferences.Instance.Current.sfx),"Status sound is preloaded and follows SFX volume: "+sound);
+                var playback=StartCoroutine(animations.Play(new[]{entry}));
+                float deadline=Time.realtimeSinceStartup+1f;
+                while(Time.realtimeSinceStartup<deadline && (!source.isPlaying || source.timeSamples==0))yield return null;
+                verify(source.isPlaying && source.timeSamples>0 && mapMusic.isPlaying,"Status event plays "+sound+" alongside map BGM: "+entry.Kind);
+                yield return playback;
+            }
+            animations.ResetAll();
         }
 #endif
         IEnumerator PresentMapEvent(BattleEvent e)

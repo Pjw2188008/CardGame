@@ -139,3 +139,8 @@ MonoBehaviour:
   protectionBreakVfxSheet: {fileID: 2800000, guid: 8c85cbda5383e8f47bb0a1ffbd93a114, type: 3}
   weakeningBorder: {fileID: 2800000, guid: 16ddaf5daba99d14283e530c83513fe1, type: 3}
   weakeningReleaseVfxSheet: {fileID: 2800000, guid: a986512db9bc66944b8e79afff517a38, type: 3}
+  attackImpactSound: {fileID: 8300000, guid: e1a031a9fab96ba4e9bd87ebdab2a691, type: 3}
+  cardDrawSound: {fileID: 8300000, guid: 7eaf12900502d7843a97fc4c74d911b0, type: 3}
+  healSound: {fileID: 8300000, guid: 0aef4fd15fcbe68489ac2c02050855b8, type: 3}
+  buffSound: {fileID: 8300000, guid: bbd5ea80a9daf7641929f2773f359a73, type: 3}
+  debuffSound: {fileID: 8300000, guid: bc0fd20ff71c7f342a2677fbbf0128d8, type: 3}

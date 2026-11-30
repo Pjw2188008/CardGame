@@ -120,3 +120,8 @@ MonoBehaviour:
   spadeEffectIcon: {fileID: 2800000, guid: 7fe0fc61c49da684ba97f1e24c872591, type: 3}
   heartEffectIcon: {fileID: 2800000, guid: 9f21e985384da28448f751b3d5b65b69, type: 3}
   clubEffectIcon: {fileID: 2800000, guid: 6c16771552ebde04a9fa3d2da18a0dd2, type: 3}
+  clubMusic: {fileID: 8300000, guid: feadac41012c6ba428bd07e37d456339, type: 3}
+  diamondMusic: {fileID: 8300000, guid: 87c014ef289885e40bed3dedaf75674d, type: 3}
+  heartMusic: {fileID: 8300000, guid: 0281180416f610e429d362126a6ec79a, type: 3}
+  spadeMusic: {fileID: 8300000, guid: 38425db11b9bdbd40b351d2486488176, type: 3}
+  jokerMusic: {fileID: 8300000, guid: 3fd50033f020d7c40b93b5b17ed6db37, type: 3}

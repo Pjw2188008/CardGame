@@ -26,6 +26,7 @@ namespace Unknown.Battle
         Texture2D attackVfxSheet,healingVfxSheet,weakenVfxSheet,buffVfxSheet,protectionVfxSheet;
         Texture2D unknownVfxSheet,jokerRedVfxSheet,jokerPurpleVfxSheet,protectionBreakVfxSheet;
         Texture2D weakeningReleaseVfxSheet;
+        AudioSource attackImpactAudio,cardDrawAudio,healAudio,buffAudio,debuffAudio;
         readonly HashSet<int> pendingProtectionBreaks=new HashSet<int>();
         int lastChainSource = -1;
         Vector2 lastChainPoint;
@@ -38,6 +39,11 @@ namespace Unknown.Battle
             if(art!=null){attackVfxSheet=art.attackVfxSheet;healingVfxSheet=art.healingVfxSheet;weakenVfxSheet=art.weakenVfxSheet;buffVfxSheet=art.buffVfxSheet;protectionVfxSheet=art.protectionVfxSheet;}
             if(art!=null){unknownVfxSheet=art.unknownVfxSheet;jokerRedVfxSheet=art.jokerRedVfxSheet;jokerPurpleVfxSheet=art.jokerPurpleVfxSheet;protectionBreakVfxSheet=art.protectionBreakVfxSheet;}
             if(art!=null)weakeningReleaseVfxSheet=art.weakeningReleaseVfxSheet;
+            attackImpactAudio = CreateEffectSource(art?.attackImpactSound);
+            cardDrawAudio = CreateEffectSource(art?.cardDrawSound);
+            healAudio = CreateEffectSource(art?.healSound);
+            buffAudio = CreateEffectSource(art?.buffSound);
+            debuffAudio = CreateEffectSource(art?.debuffSound);
             var go = new GameObject("Battle FX", typeof(RectTransform), typeof(CanvasGroup));
             go.transform.SetParent(parent, false); layer = go.GetComponent<RectTransform>();
             layer.anchorMin = Vector2.zero; layer.anchorMax = Vector2.one; layer.offsetMin = layer.offsetMax = Vector2.zero;
@@ -48,6 +54,23 @@ namespace Unknown.Battle
             { float distance = Vector2.Distance(new Vector2(x, y), new Vector2(31.5f, 31.5f)); pixels[y * 64 + x] = new Color(1, 1, 1, Mathf.Clamp01(2 - Mathf.Abs(distance - 27))); }
             ringTexture.SetPixels(pixels); ringTexture.Apply(); ring = Sprite.Create(ringTexture, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f));
         }
+        AudioSource CreateEffectSource(AudioClip clip)
+        {
+            if (clip == null) return null;
+            var source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.priority = 64;
+            source.clip = clip;
+            GamePreferences.Instance.Register(source, AudioChannel.SFX);
+            return source;
+        }
+
+        internal void PlayCardDrawSound()
+        {
+            if (cardDrawAudio != null) cardDrawAudio.Play();
+        }
+
         public Vector2 Point(RectTransform rect) => rect == null ? Vector2.zero : (Vector2)layer.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
         public void Bind(Dictionary<int, RectTransform> cardViews, Func<int, int, Vector2> slot,
             Func<int, Vector2> hero, Func<int, Vector2> deck, Func<int, Vector2> hand, Func<int, int, Vector2> mana)
@@ -251,6 +274,7 @@ namespace Unknown.Battle
             Vector2 target = entry.TargetID < 0 ? heroPoint(entry.TargetOwner) : Position(entry.TargetID, entry.TargetOwner);
             yield return Step(0.1f, t => attacker.localScale = Vector3.one * (1 + 0.1f * t));
             yield return Step(0.13f, t => attacker.anchoredPosition = Vector2.Lerp(origin, target, Smooth(t)));
+            if (attackImpactAudio != null) attackImpactAudio.Play();
             BreakProtectionAtImpact(entry.TargetID);BreakProtectionAtImpact(entry.SourceID);
             StartCoroutine(CombatVfx(target,false));
             Floating(entry.TargetID, target, "-" + entry.Amount, red);
@@ -342,11 +366,15 @@ namespace Unknown.Battle
         }
         IEnumerator CombatVfx(Vector2 center,bool healing)
         {
+            if (healing && healAudio != null && !healAudio.isPlaying) healAudio.Play();
             return SheetVfx(center,healing?healingVfxSheet:attackVfxSheet,healing?4:2,healing?22:10,
                 healing?"Healing card VFX":"Attack card VFX",healing?210:190,healing?green:red);
         }
         IEnumerator StatusVfx(Vector2 center,int kind)
         {
+            // Protection shares the buff chime. Keep a multi-target effect from restarting the same clip on every target.
+            var audio = kind == 0 ? debuffAudio : buffAudio;
+            if (audio != null && !audio.isPlaying) audio.Play();
             return SheetVfx(center,kind==0?weakenVfxSheet:kind==1?buffVfxSheet:protectionVfxSheet,4,kind==2?22:20,
                 kind==0?"Weakening card VFX":kind==1?"Buff card VFX":"Protection card VFX",210,
                 kind==0?purple:kind==1?gold:new Color(.25f,.65f,1));
@@ -417,6 +445,11 @@ namespace Unknown.Battle
         public void ResetAll()
         {
             StopAllCoroutines(); ClearAction(); textLanes.Clear(); lastChainSource = -1;
+            if (attackImpactAudio != null) attackImpactAudio.Stop();
+            if (cardDrawAudio != null) cardDrawAudio.Stop();
+            if (healAudio != null) healAudio.Stop();
+            if (buffAudio != null) buffAudio.Stop();
+            if (debuffAudio != null) debuffAudio.Stop();
             if (layer != null) foreach (Transform child in layer) Destroy(child.gameObject);
         }
         void OnDestroy() { if (ring != null) Destroy(ring); if (ringTexture != null) Destroy(ringTexture); }
